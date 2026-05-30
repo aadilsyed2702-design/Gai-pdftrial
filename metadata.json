@@ -1,0 +1,6 @@
+{
+  "name": "DocForge",
+  "description": "All-in-one document, PDF, image, and file utility SaaS platform with AI-powered insights, file conversions, and compression tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

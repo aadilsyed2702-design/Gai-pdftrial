@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Represents a user account, active subscription plan, and storage thresholds.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Global unique identifier of the user." },
+        "email": { "type": "string", "format": "email", "description": "Primary email address of the user." },
+        "displayName": { "type": "string", "description": "Display name of the user." },
+        "photoURL": { "type": "string", "description": "Profile picture URL of the user." },
+        "plan": { "type": "string", "enum": ["free", "premium"], "description": "Active feature plan tier." },
+        "storageQuota": { "type": "integer", "description": "Total storage capacity allowed to the user in bytes." },
+        "storageUsed": { "type": "integer", "description": "Current cumulative size of all documents stored in bytes." }
+      },
+      "required": ["uid", "email", "plan", "storageQuota", "storageUsed"]
+    },
+    "HistoryItem": {
+      "title": "HistoryItem",
+      "description": "Represents an individual document utility conversion operation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Operation trace identifier." },
+        "toolId": { "type": "string", "description": "The unique ID of the tool that ran." },
+        "toolName": { "type": "string", "description": "The user-friendly name of the tool." },
+        "inputName": { "type": "string", "description": "The original uploaded file name." },
+        "outputName": { "type": "string", "description": "The converted result file name." },
+        "size": { "type": "integer", "description": "Processed file size in bytes." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "Timestamp indicating when the conversion completed." },
+        "status": { "type": "string", "enum": ["success", "failed"], "description": "Execution status outcome." }
+      },
+      "required": ["id", "toolId", "toolName", "inputName", "outputName", "size", "timestamp", "status"]
+    },
+    "DocForgeFile": {
+      "title": "DocForgeFile",
+      "description": "Information corresponding to saved user files inside DocForge database.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document token identifier." },
+        "name": { "type": "string", "description": "Saved file name." },
+        "size": { "type": "integer", "description": "Saved file size in bytes." },
+        "type": { "type": "string", "description": "Mime content type of saved asset." },
+        "category": { "type": "string", "enum": ["pdf", "image", "doc", "other"], "description": "File group category." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp of the file." }
+      },
+      "required": ["id", "name", "size", "type", "category", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User subscription configuration."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": "HistoryItem",
+      "description": "Individual transaction trace tracking document manipulation operations."
+    },
+    "/users/{userId}/savedFiles/{fileId}": {
+      "schema": "DocForgeFile",
+      "description": "Set of files currently preserved in database cloud metadata lists."
+    }
+  }
+}

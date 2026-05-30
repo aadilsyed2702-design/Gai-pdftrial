@@ -1,0 +1,112 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. GLOBAL SAFETY NET - Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 3. PRIMITIVES & GLOBALS
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 2. VALIDATION BLUEPRINTS
+    
+    // User Profile Validation
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'plan', 'storageQuota', 'storageUsed']) 
+        && data.keys().size() == 7
+        && data.uid is string
+        && data.uid.size() <= 128
+        && data.email is string
+        && data.email.size() <= 200
+        && (data.plan == 'free' || data.plan == 'premium')
+        && data.storageQuota is int
+        && data.storageUsed is int;
+    }
+
+    // History Item Validation
+    function isValidHistoryItem(data) {
+      return data.keys().hasAll(['id', 'toolId', 'toolName', 'inputName', 'outputName', 'size', 'timestamp', 'status'])
+        && data.keys().size() == 8
+        && data.id is string
+        && data.id.size() <= 128
+        && data.toolId is string
+        && data.toolId.size() <= 64
+        && data.toolName is string
+        && data.toolName.size() <= 128
+        && data.inputName is string
+        && data.inputName.size() <= 300
+        && data.outputName is string
+        && data.outputName.size() <= 300
+        && data.size is int
+        && (data.status == 'success' || data.status == 'failed');
+    }
+
+    // Saved File Validation
+    function isValidDocForgeFile(data) {
+      return data.keys().hasAll(['id', 'name', 'size', 'type', 'category', 'createdAt'])
+        && data.keys().size() == 6
+        && data.id is string
+        && data.id.size() <= 128
+        && data.name is string
+        && data.name.size() <= 300
+        && data.size is int
+        && data.type is string
+        && data.type.size() <= 128
+        && (data.category == 'pdf' || data.category == 'image' || data.category == 'doc' || data.category == 'other');
+    }
+
+    // -------------------------------------------------------------
+    // COLLECTIONS
+    // -------------------------------------------------------------
+    
+    // User collection
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data);
+      
+      // Action-based updates
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(request.resource.data) && (
+        // Action 1: Update size consumed
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storageUsed'])) ||
+        // Action 2: Upgrade subscription tier
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plan', 'storageQuota'])) ||
+        // Action 3: Edit basic profile
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL']))
+      );
+      
+      allow delete: if false; // Profiles are immortal
+      
+      // User History Operations
+      match /history/{historyId} {
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(historyId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(historyId) && isValidHistoryItem(request.resource.data);
+        allow update, delete: if false; // Conversion history logs are immutable audit traces
+      }
+
+      // User Saved Files Collections
+      match /savedFiles/{fileId} {
+        allow list: if isOwner(userId) && isValidId(userId);
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && isValidDocForgeFile(request.resource.data);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(fileId) && isValidDocForgeFile(request.resource.data) && (
+          // Action: Rename file
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(fileId);
+      }
+    }
+  }
+}
